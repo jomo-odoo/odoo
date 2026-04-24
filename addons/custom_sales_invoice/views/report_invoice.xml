@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <template id="report_invoice_document_custom" inherit_id="account.report_invoice_document">
+            
+            <!-- 1. Change Table Headers -->
+            <xpath expr="//th[@name='th_description']/span" position="replace">
+                <span>Item Description / Nature of Service</span>
+            </xpath>
+            <xpath expr="//th[@name='th_priceunit']/span" position="replace">
+                <span>Unit Price/Cost</span>
+            </xpath>
+            
+            <!-- 2. Re-arrange bottom totals and add Amount Received -->
+            <xpath expr="//div[@id='total']" position="replace">
+                <!-- Custom total section -->
+                <div id="total" class="clearfix row w-100 mt-4">
+                    <div class="col-6 text-start">
+                        <!-- Bottom-Left (Section E): Amount Received -->
+                        <div t-if="o.payment_state in ('paid', 'in_payment', 'partial')" class="p-3 border rounded">
+                            <strong>Amount Received: </strong><br/>
+                            <t t-set="payments_vals" t-value="o.sudo().invoice_payments_widget and o.sudo().invoice_payments_widget['content'] or []"/>
+                            <t t-set="total_paid" t-value="sum(p['amount'] for p in payments_vals)"/>
+                            <span class="fs-4 fw-bold" t-out="total_paid" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                            <p class="text-muted small mt-2 mb-0">Received the amount confirmed in the payment register.</p>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <table class="table table-borderless table-sm avoid-page-break-inside">
+                            <!-- D.1 Total Sales (VAT Inclusive) -->
+                            <tr>
+                                <td><strong>Total Sales (VAT Inclusive)</strong></td>
+                                <td class="text-end">
+                                    <t t-set="total_vat_inc" t-value="sum(l.price_total for l in o.invoice_line_ids)"/>
+                                    <span t-out="total_vat_inc" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                </td>
+                            </tr>
+                            <!-- D.2 Less: VAT -->
+                            <tr>
+                                <td>Less: VAT</td>
+                                <td class="text-end">
+                                    <t t-set="total_vat" t-value="sum(l.price_total - l.price_subtotal for l in o.invoice_line_ids)"/>
+                                    <span t-out="total_vat" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                </td>
+                            </tr>
+                            <!-- D.3 Amount Net of VAT -->
+                            <tr class="border-bottom border-dark">
+                                <td><strong>Amount Net of VAT</strong></td>
+                                <td class="text-end">
+                                    <span t-out="o.amount_untaxed" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                </td>
+                            </tr>
+                            
+                            <!-- D.5 Less: Discount -->
+                            <t t-set="total_discount" t-value="sum((l.quantity * l.price_unit) - l.price_subtotal for l in o.invoice_line_ids)"/>
+                            <tr t-if="total_discount > 0">
+                                <td>Less: Discount</td>
+                                <td class="text-end">
+                                    <span t-out="total_discount" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                </td>
+                            </tr>
+
+                            <!-- D.6 Add: VAT -->
+                            <tr>
+                                <td>Add: VAT</td>
+                                <td class="text-end">
+                                    <span t-out="total_vat" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                </td>
+                            </tr>
+                            <!-- D.7 Less: Withholding Tax -->
+                            <tr>
+                                <td>Less: Withholding Tax</td>
+                                <td class="text-end text-danger">
+                                    <t t-set="withholding" t-value="o._get_withholding_tax_amount()"/>
+                                    <span>(<span t-out="withholding" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>)</span>
+                                </td>
+                            </tr>
+                            <!-- D.4 Total Amount Due -->
+                            <tr class="border-top border-dark fs-5">
+                                <td><strong>Total Amount Due</strong></td>
+                                <td class="text-end">
+                                    <span class="fw-bold" t-field="o.amount_residual"/>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+            </xpath>
+            
+        </template>
+    </data>
+</odoo>
